@@ -81,6 +81,18 @@ def _migrate_list(items: list) -> list:
         if text in seen:
             seen[text]["occurrences"] += 1
             continue
+        # normalize foreign status vocabularies ("resolved", "done", "closed"...)
+        raw_status = str(it.get("status", STATUS_OPEN)).lower()
+        if raw_status not in (STATUS_OPEN, STATUS_APPLIED, STATUS_REFUTED):
+            if "refut" in raw_status or "false" in raw_status:
+                raw_status = STATUS_REFUTED
+            elif any(w in raw_status for w in ("resolv", "done", "closed", "fixed")):
+                raw_status = STATUS_APPLIED
+            else:
+                raw_status = STATUS_OPEN
+        # a refutation note in the text itself outranks a generic status
+        if "[RESOLVED FALSE POSITIVE]" in text:
+            raw_status = STATUS_REFUTED
         entry = {
             "id": len(out) + 1,
             "lesson": text,
@@ -88,7 +100,7 @@ def _migrate_list(items: list) -> list:
             "problem": it.get("problem", ""),
             "root_cause": it.get("root_cause", ""),
             "solution": it.get("solution", ""),
-            "status": it.get("status", STATUS_OPEN),
+            "status": raw_status,
             "created": it.get("date") or _now(),
             "last_seen": it.get("date") or _now(),
             "occurrences": int(it.get("occurrences", 1)),
